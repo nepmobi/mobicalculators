@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Prevent pinch/double-tap zoom on iOS for a native app feel and support safe areas -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- iOS Web App / PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Calculator">
+    <meta name="theme-color" content="#000000" id="theme-color-meta">
+    
+    <!-- Dynamic SVG Apple Touch Icon -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231c1c1e'/%3E%3Ccircle cx='54' cy='58' r='20' fill='%23a5a5a5'/%3E%3Ccircle cx='126' cy='58' r='20' fill='%23ff9f0a'/%3E%3Ccircle cx='54' cy='122' r='20' fill='%23333333'/%3E%3Ccircle cx='126' cy='122' r='20' fill='%23ff9f0a'/%3E%3Ctext x='126' y='131' font-family='-apple-system, sans-serif' font-size='28' font-weight='bold' fill='white' text-anchor='middle'%3E=%3C/text%3E%3C/svg%3E">
+    
+    <title>Calculator</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        ios: {
+                            black: '#000000',
+                            darkBg: '#1c1c1e',
+                            darkBtn: '#333333',
+                            darkBtnHover: '#4d4d4d',
+                            lightTopBtn: '#a5a5a5',
+                            lightTopBtnHover: '#d4d4d2',
+                            orange: '#ff9f0a',
+                            orangeHover: '#ffb340',
+                            lightBg: '#f2f2f7',
+                            lightBtn: '#ffffff',
+                            lightTopLight: '#d1d1d6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Native iOS touch optimizations */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+        }
+
+        /* Safe area padding for iPhone notch / Dynamic Island and Home Indicator */
+        .safe-pt {
+            padding-top: max(1rem, env(safe-area-inset-top));
+        }
+        .safe-pb {
+            padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+        }
+
+        /* Smooth tactile button press */
+        .calc-btn {
+            transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), filter 0.15s ease, background-color 0.2s ease, color 0.2s ease;
+        }
+        .calc-btn:active {
+            transform: scale(0.92);
+            filter: brightness(1.25);
+        }
+        html:not(.dark) .calc-btn:active {
+            filter: brightness(0.92);
+        }
+
+        /* Custom subtle scrollbar for history drawer */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.3);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-ios-lightBg dark:bg-ios-black text-gray-900 dark:text-white font-sans antialiased transition-colors duration-300 flex justify-center items-center">
+
+    <!-- Main App Container (Responsive: full screen on mobile, sleek phone frame on desktop) -->
+    <main class="relative w-full h-full sm:max-w-[400px] sm:h-[820px] sm:max-h-[92dvh] sm:rounded-[48px] sm:border-[8px] sm:border-gray-300 dark:sm:border-zinc-800 sm:shadow-2xl bg-ios-lightBg dark:bg-ios-black flex flex-col justify-between overflow-hidden safe-pt safe-pb px-5 transition-colors duration-300">
+        
+        <!-- Top Utility Bar -->
+        <header class="flex items-center justify-between pt-2 pb-1 z-10">
+            <!-- History Button -->
+            <button id="history-toggle-btn" aria-label="View Calculation History" class="p-2.5 rounded-full bg-black/5 dark:bg-white/10 text-gray-700 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/20 active:scale-90 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                    <path d="M12 7v5l4 2"/>
+                </svg>
+            </button>
+
+            <!-- Title / Install Info Trigger -->
+            <button id="install-help-btn" class="px-3 py-1 rounded-full text-xs font-medium bg-black/5 dark:bg-white/10 text-gray-600 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/20 transition flex items-center gap-1.5">
+                <span>iOS PWA Ready</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-ios-orange" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+                </svg>
+            </button>
+
+            <!-- Theme Toggle Button -->
+            <button id="theme-toggle-btn" aria-label="Toggle Light/Dark Theme" class="p-2.5 rounded-full bg-black/5 dark:bg-white/10 text-gray-700 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/20 active:scale-90 transition">
+                <!-- Sun Icon (shown in dark mode) -->
+                <svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                </svg>
+                <!-- Moon Icon (shown in light mode) -->
+                <svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 block dark:hidden text-gray-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                </svg>
+            </button>
+        </header>
+
+        <!-- Display Screen Section -->
+        <section class="flex-1 flex flex-col justify-end items-end pb-4 px-1 overflow-hidden">
+            <!-- Previous Expression / Equation Preview -->
+            <div id="expression-display" class="w-full text-right text-gray-500 dark:text-zinc-400 text-xl sm:text-2xl font-normal tracking-tight truncate min-h-[2rem] mb-1 transition-all">
+                
+            </div>
+            
+            <!-- Main Result / Current Input Display (Tap to Copy) -->
+            <div id="display-wrapper" title="Tap to copy result" class="w-full flex items-center justify-end cursor-pointer group relative">
+                <div id="main-display" class="text-right font-light tracking-tight leading-none text-[4.5rem] sm:text-[5rem] transition-all duration-150 truncate">
+                    0
+                </div>
+            </div>
+            
+            <!-- Subtle Toast Notification for Copy -->
+            <div id="copy-toast" class="opacity-0 pointer-events-none transition-opacity duration-200 text-xs font-medium text-ios-orange mt-1">
+                Copied to clipboard
+            </div>
+        </section>
+
+        <!-- Keypad Grid (4 columns x 5 rows) -->
+        <section class="grid grid-cols-4 gap-3 sm:gap-3.5 pb-2" aria-label="Calculator Keypad">
+            <!-- Row 1: Clear/AC, Plus/Minus, Percent, Divide -->
+            <button data-action="clear" id="clear-btn" class="calc-btn aspect-square rounded-full bg-ios-lightTopLight dark:bg-ios-lightTopBtn text-black text-2xl sm:text-[1.7rem] font-medium flex items-center justify-center shadow-sm">
+                AC
+            </button>
+            <button data-action="negate" aria-label="Toggle Plus Minus" class="calc-btn aspect-square rounded-full bg-ios-lightTopLight dark:bg-ios-lightTopBtn text-black text-2xl sm:text-[1.7rem] font-medium flex items-center justify-center shadow-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v6"/><path d="M9 6h6"/><path d="M9 18h6"/><path d="M5 19 19 5"/>
+                </svg>
+            </button>
+            <button data-action="percent" aria-label="Percentage" class="calc-btn aspect-square rounded-full bg-ios-lightTopLight dark:bg-ios-lightTopBtn text-black text-2xl sm:text-[1.7rem] font-medium flex items-center justify-center shadow-sm">
+                %
+            </button>
+            <button data-operator="÷" aria-label="Divide" class="operator-btn calc-btn aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                ÷
+            </button>
+
+            <!-- Row 2: 7, 8, 9, Multiply -->
+            <button data-digit="7" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                7
+            </button>
+            <button data-digit="8" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                8
+            </button>
+            <button data-digit="9" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                9
+            </button>
+            <button data-operator="×" aria-label="Multiply" class="operator-btn calc-btn aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                ×
+            </button>
+
+            <!-- Row 3: 4, 5, 6, Subtract -->
+            <button data-digit="4" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                4
+            </button>
+            <button data-digit="5" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                5
+            </button>
+            <button data-digit="6" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                6
+            </button>
+            <button data-operator="-" aria-label="Subtract" class="operator-btn calc-btn aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                −
+            </button>
+
+            <!-- Row 4: 1, 2, 3, Add -->
+            <button data-digit="1" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                1
+            </button>
+            <button data-digit="2" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                2
+            </button>
+            <button data-digit="3" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                3
+            </button>
+            <button data-operator="+" aria-label="Add" class="operator-btn calc-btn aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                +
+            </button>
+
+            <!-- Row 5: Backspace, 0, Decimal, Equals (iOS 18 Modern Layout!) -->
+            <button data-action="backspace" aria-label="Delete last digit" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-2xl flex items-center justify-center shadow-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>
+                </svg>
+            </button>
+            <button data-digit="0" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                0
+            </button>
+            <button data-action="decimal" class="calc-btn aspect-square rounded-full bg-ios-lightBtn dark:bg-ios-darkBtn text-gray-900 dark:text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                .
+            </button>
+            <button data-action="equals" aria-label="Equals" class="calc-btn aspect-square rounded-full bg-ios-orange text-white text-3xl sm:text-[2rem] font-normal flex items-center justify-center shadow-sm">
+                =
+            </button>
+        </section>
+
+        <!-- History Bottom Sheet Drawer -->
+        <div id="history-drawer" class="absolute inset-0 z-30 bg-black/50 backdrop-blur-xs opacity-0 pointer-events-none transition-opacity duration-300 flex flex-col justify-end">
+            <div id="history-panel" class="w-full h-[72%] bg-white dark:bg-ios-darkBg rounded-t-3xl p-5 flex flex-col transform translate-y-full transition-transform duration-300 shadow-2xl safe-pb">
+                <!-- Drawer Handle & Header -->
+                <div class="w-10 h-1.5 bg-gray-300 dark:bg-zinc-600 rounded-full mx-auto mb-4"></div>
+                <div class="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-zinc-800">
+                    <h2 class="text-lg font-semibold">History</h2>
+                    <div class="flex items-center gap-3">
+                        <button id="clear-history-btn" class="text-sm font-medium text-red-500 hover:text-red-400 hidden">
+                            Clear
+                        </button>
+                        <button id="close-history-btn" class="p-1.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- History List Container -->
+                <div id="history-list" class="flex-1 overflow-y-auto py-3 space-y-3">
+                    <p id="empty-history-msg" class="text-center text-gray-400 dark:text-zinc-500 text-sm mt-12">
+                        No calculations yet
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- iOS Install Guide Modal -->
+        <div id="install-modal" class="absolute inset-0 z-40 bg-black/60 backdrop-blur-xs opacity-0 pointer-events-none transition-opacity duration-300 flex items-center justify-center p-5">
+            <div class="bg-white dark:bg-ios-darkBg w-full rounded-3xl p-6 shadow-2xl border border-gray-200 dark:border-zinc-800 transform scale-95 transition-transform duration-200" id="install-modal-card">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg font-semibold">Install on iPhone</h3>
+                    <button id="close-install-btn" class="p-1.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+                <ol class="text-sm text-gray-600 dark:text-zinc-300 space-y-3 list-decimal list-inside">
+                    <li>Open this web app link in <strong>Safari</strong> on your iPhone.</li>
+                    <li>Tap the <strong>Share</strong> icon <span class="inline-block px-1.5 py-0.5 bg-gray-100 dark:bg-zinc-800 rounded text-ios-orange font-semibold">⍐</span> at the bottom bar.</li>
+                    <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+                    <li>Tap <strong>Add</strong> at the top-right corner to launch it like a native app!</li>
+                </ol>
+                <button id="got-it-btn" class="mt-5 w-full py-2.5 rounded-xl bg-ios-orange text-white font-medium text-sm active:scale-95 transition">
+                    Got it
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Hidden textarea fallback for safe clipboard copy -->
+    <textarea id="clipboard-helper" class="sr-only" aria-hidden="true"></textarea>
+
+    <script>
+        /**
+         * Dynamic Web App Manifest Injection for PWA capability
+         */
+        (function setupManifest() {
+            const manifest = {
+                name: "Calculator",
+                short_name: "Calculator",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#000000",
+                theme_color: "#000000",
+                orientation: "portrait",
+                icons: [
+                    {
+                        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='115' fill='%231c1c1e'/%3E%3Ccircle cx='160' cy='170' r='56' fill='%23a5a5a5'/%3E%3Ccircle cx='352' cy='170' r='56' fill='%23ff9f0a'/%3E%3Ccircle cx='160' cy='342' r='56' fill='%23333333'/%3E%3Ccircle cx='352' cy='342' r='56' fill='%23ff9f0a'/%3E%3Ctext x='352' y='368' font-family='sans-serif' font-size='84' font-weight='bold' fill='white' text-anchor='middle'%3E=%3C/text%3E%3C/svg%3E",
+                        sizes: "512x512",
+                        type: "image/svg+xml",
+                        purpose: "any maskable"
+                    }
+                ]
+            };
+            const stringManifest = JSON.stringify(manifest);
+            const blob = new Blob([stringManifest], { type: 'application/json' });
+            const manifestURL = URL.createObjectURL(blob);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestURL;
+            document.head.appendChild(link);
+        })();
+
+        /**
+         * Calculator Application State & Logic
+         */
+        class IOSCalculator {
+            constructor() {
+                // Calculator state
+                this.currentInput = '0';
+                this.previousInput = null;
+                this.operator = null;
+                this.waitingForOperand = false;
+                this.justEvaluated = false;
+                this.history = this.loadHistory();
+
+                // DOM Elements
+                this.mainDisplay = document.getElementById('main-display');
+                this.expressionDisplay = document.getElementById('expression-display');
+                this.clearBtn = document.getElementById('clear-btn');
+                this.operatorBtns = document.querySelectorAll('.operator-btn');
+                this.historyList = document.getElementById('history-list');
+                this.emptyHistoryMsg = document.getElementById('empty-history-msg');
+                this.clearHistoryBtn = document.getElementById('clear-history-btn');
+
+                this.initEventListeners();
+                this.initTheme();
+                this.updateDisplay();
+                this.renderHistory();
+            }
+
+            // Initialize theme (defaults to dark mode for classic iOS Calculator feel)
+            initTheme() {
+                const savedTheme = localStorage.getItem('ios-calc-theme');
+                const isDark = savedTheme ? savedTheme === 'dark' : true;
+                this.applyTheme(isDark);
+            }
+
+            applyTheme(isDark) {
+                const html = document.documentElement;
+                const themeMeta = document.getElementById('theme-color-meta');
+                if (isDark) {
+                    html.classList.add('dark');
+                    themeMeta.setAttribute('content', '#000000');
+                    localStorage.setItem('ios-calc-theme', 'dark');
+                } else {
+                    html.classList.remove('dark');
+                    themeMeta.setAttribute('content', '#f2f2f7');
+                    localStorage.setItem('ios-calc-theme', 'light');
+                }
+            }
+
+            // Format number with commas while preserving trailing decimals during entry
+            formatNumber(numStr) {
+                if (numStr === 'Error') return 'Error';
+                if (numStr.includes('e')) return numStr;
+
+                const isNegative = numStr.startsWith('-');
+                const cleanStr = isNegative ? numStr.slice(1) : numStr;
+                const [integerPart, decimalPart] = cleanStr.split('.');
+
+                const formattedInt = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                const sign = isNegative ? '-' : '';
+
+                if (decimalPart !== undefined) {
+                    return `${sign}${formattedInt}.${decimalPart}`;
+                }
+                return `${sign}${formattedInt}`;
+            }
+
+            // Dynamically adjust font size based on character length
+            adjustFontSize(formattedText) {
+                const len = formattedText.length;
+                this.mainDisplay.classList.remove(
+                    'text-[4.5rem]', 'sm:text-[5rem]',
+                    'text-[3.5rem]', 'sm:text-[4rem]',
+                    'text-[2.75rem]', 'sm:text-[3.2rem]',
+                    'text-[2.1rem]', 'sm:text-[2.5rem]'
+                );
+
+                if (len <= 7) {
+                    this.mainDisplay.classList.add('text-[4.5rem]', 'sm:text-[5rem]');
+                } else if (len <= 9) {
+                    this.mainDisplay.classList.add('text-[3.5rem]', 'sm:text-[4rem]');
+                } else if (len <= 12) {
+                    this.mainDisplay.classList.add('text-[2.75rem]', 'sm:text-[3.2rem]');
+                } else {
+                    this.mainDisplay.classList.add('text-[2.1rem]', 'sm:text-[2.5rem]');
+                }
+            }
+
+            // Update screen text, AC/C button label, and active operator highlight
+            updateDisplay() {
+                const formatted = this.formatNumber(this.currentInput);
+                this.mainDisplay.textContent = formatted;
+                this.adjustFontSize(formatted);
+
+                // Toggle between AC (All Clear) and C (Clear entry)
+                if (this.currentInput !== '0' && !this.justEvaluated && !this.waitingForOperand) {
+                    this.clearBtn.textContent = 'C';
+                } else {
+                    this.clearBtn.textContent = 'AC';
+                }
+
+                // Highlight active operator button (iOS inverted orange style)
+                this.operatorBtns.forEach(btn => {
+                    const op = btn.getAttribute('data-operator');
+                    if (this.operator === op && this.waitingForOperand) {
+                        btn.classList.remove('bg-ios-orange', 'text-white');
+                        btn.classList.add('bg-white', 'text-ios-orange', 'ring-2', 'ring-ios-orange');
+                    } else {
+                        btn.classList.add('bg-ios-orange', 'text-white');
+                        btn.classList.remove('bg-white', 'text-ios-orange', 'ring-2', 'ring-ios-orange');
+                    }
+                });
+            }
+
+            inputDigit(digit) {
+                if (this.currentInput === 'Error') {
+                    this.currentInput = digit;
+                    this.justEvaluated = false;
+                    this.updateDisplay();
+                    return;
+                }
+
+                if (this.waitingForOperand || this.justEvaluated) {
+                    this.currentInput = digit;
+                    this.waitingForOperand = false;
+                    if (this.justEvaluated) {
+                        this.expressionDisplay.textContent = '';
+                        this.justEvaluated = false;
+                    }
+                } else {
+                    // Limit max digits to 12 for clean readability
+                    const rawDigits = this.currentInput.replace(/[^0-9]/g, '');
+                    if (rawDigits.length >= 12) return;
+
+                    this.currentInput = this.currentInput === '0' ? digit : this.currentInput + digit;
+                }
+                this.updateDisplay();
+            }
+
+            inputDecimal() {
+                if (this.currentInput === 'Error') {
+                    this.currentInput = '0.';
+                    this.justEvaluated = false;
+                    this.updateDisplay();
+                    return;
+                }
+
+                if (this.waitingForOperand || this.justEvaluated) {
+                    this.currentInput = '0.';
+                    this.waitingForOperand = false;
+                    if (this.justEvaluated) {
+                        this.expressionDisplay.textContent = '';
+                        this.justEvaluated = false;
+                    }
+                } else if (!this.currentInput.includes('.')) {
+                    this.currentInput += '.';
+                }
+                this.updateDisplay();
+            }
+
+            clear() {
+                if (this.clearBtn.textContent === 'C') {
+                    // Clear only current input
+                    this.currentInput = '0';
+                } else {
+                    // All Clear
+                    this.currentInput = '0';
+                    this.previousInput = null;
+                    this.operator = null;
+                    this.waitingForOperand = false;
+                    this.justEvaluated = false;
+                    this.expressionDisplay.textContent = '';
+                }
+                this.updateDisplay();
+            }
+
+            backspace() {
+                if (this.currentInput === 'Error' || this.justEvaluated || this.waitingForOperand) {
+                    this.currentInput = '0';
+                    this.justEvaluated = false;
+                    this.updateDisplay();
+                    return;
+                }
+
+                if (this.currentInput.length === 1 || (this.currentInput.length === 2 && this.currentInput.startsWith('-'))) {
+                    this.currentInput = '0';
+                } else {
+                    this.currentInput = this.currentInput.slice(0, -1);
+                }
+                this.updateDisplay();
+            }
+
+            toggleSign() {
+                if (this.currentInput === '0' || this.currentInput === 'Error') return;
+                if (this.currentInput.startsWith('-')) {
+                    this.currentInput = this.currentInput.slice(1);
+                } else {
+                    this.currentInput = '-' + this.currentInput;
+                }
+                this.justEvaluated = false;
+                this.updateDisplay();
+            }
+
+            percentage() {
+                if (this.currentInput === 'Error') return;
+                const currentVal = parseFloat(this.currentInput);
+                if (isNaN(currentVal)) return;
+
+                let result;
+                // Context-aware percentage like iOS calculator (e.g., 200 + 10% = 200 + 20)
+                if (this.previousInput !== null && (this.operator === '+' || this.operator === '-')) {
+                    result = (parseFloat(this.previousInput) * currentVal) / 100;
+                } else {
+                    result = currentVal / 100;
+                }
+
+                this.currentInput = this.cleanFloat(result).toString();
+                this.updateDisplay();
+            }
+
+            cleanFloat(num) {
+                // Fix JS floating-point precision quirks (e.g., 0.1 + 0.2 = 0.30000000000000004)
+                return Math.round(num * 1e10) / 1e10;
+            }
+
+            compute(left, right, op) {
+                const a = parseFloat(left);
+                const b = parseFloat(right);
+                if (isNaN(a) || isNaN(b)) return 'Error';
+
+                let res;
+                switch (op) {
+                    case '+': res = a + b; break;
+                    case '-': res = a - b; break;
+                    case '×': res = a * b; break;
+                    case '÷':
+                        if (b === 0) return 'Error';
+                        res = a / b;
+                        break;
+                    default: return right;
+                }
+
+                if (!isFinite(res)) return 'Error';
+                const cleaned = this.cleanFloat(res);
+                // Switch to exponential notation for very large/small numbers
+                if (Math.abs(cleaned) >= 1e12 || (Math.abs(cleaned) > 0 && Math.abs(cleaned) < 1e-8)) {
+                    return cleaned.toExponential(4);
+                }
+                return cleaned.toString();
+            }
+
+            handleOperator(nextOperator) {
+                if (this.currentInput === 'Error') {
+                    this.clear();
+                    return;
+                }
+
+                if (this.operator && this.waitingForOperand) {
+                    // User changed operator before entering second number
+                    this.operator = nextOperator;
+                    this.expressionDisplay.textContent = `${this.formatNumber(this.previousInput)} ${this.operator}`;
+                    this.updateDisplay();
+                    return;
+                }
+
+                if (this.previousInput === null) {
+                    this.previousInput = this.currentInput;
+                } else if (this.operator) {
+                    const result = this.compute(this.previousInput, this.currentInput, this.operator);
+                    this.currentInput = result;
+                    this.previousInput = result === 'Error' ? null : result;
+                }
+
+                this.waitingForOperand = true;
+                this.justEvaluated = false;
+                this.operator = nextOperator;
+                if (this.previousInput !== null) {
+                    this.expressionDisplay.textContent = `${this.formatNumber(this.previousInput)} ${this.operator}`;
+                }
+                this.updateDisplay();
+            }
+
+            evaluate() {
+                if (!this.operator || this.previousInput === null || this.waitingForOperand) {
+                    return;
+                }
+
+                const leftFormatted = this.formatNumber(this.previousInput);
+                const rightFormatted = this.formatNumber(this.currentInput);
+                const equationStr = `${leftFormatted} ${this.operator} ${rightFormatted}`;
+                
+                const result = this.compute(this.previousInput, this.currentInput, this.operator);
+                
+                this.expressionDisplay.textContent = `${equationStr} =`;
+                this.currentInput = result;
+
+                if (result !== 'Error') {
+                    this.addToHistory(equationStr, result);
+                }
+
+                this.previousInput = null;
+                this.operator = null;
+                this.waitingForOperand = false;
+                this.justEvaluated = true;
+                this.updateDisplay();
+            }
+
+            // History Management
+            loadHistory() {
+                try {
+                    return JSON.parse(localStorage.getItem('ios-calc-history') || '[]');
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            saveHistory() {
+                try {
+                    localStorage.setItem('ios-calc-history', JSON.stringify(this.history));
+                } catch (e) {
+                    // Ignore storage quota errors
+                }
+            }
+
+            addToHistory(expression, result) {
+                this.history.unshift({
+                    expression,
+                    result,
+                    timestamp: Date.now()
+                });
+                if (this.history.length > 30) {
+                    this.history.pop();
+                }
+                this.saveHistory();
+                this.renderHistory();
+            }
+
+            renderHistory() {
+                this.historyList.innerHTML = '';
+                if (this.history.length === 0) {
+                    this.emptyHistoryMsg.classList.remove('hidden');
+                    this.historyList.appendChild(this.emptyHistoryMsg);
+                    this.clearHistoryBtn.classList.add('hidden');
+                    return;
+                }
+
+                this.emptyHistoryMsg.classList.add('hidden');
+                this.clearHistoryBtn.classList.remove('hidden');
+
+                this.history.forEach(item => {
+                    const row = document.createElement('button');
+                    row.className = 'w-full text-right p-3 rounded-2xl hover:bg-gray-100 dark:hover:bg-zinc-800/80 active:scale-[0.98] transition flex flex-col items-end';
+                    row.innerHTML = `
+                        <span class="text-xs text-gray-500 dark:text-zinc-400 mb-0.5">${item.expression}</span>
+                        <span class="text-xl font-medium text-gray-900 dark:text-white">${this.formatNumber(item.result)}</span>
+                    `;
+                    row.addEventListener('click', () => {
+                        this.currentInput = item.result;
+                        this.justEvaluated = true;
+                        this.waitingForOperand = false;
+                        this.expressionDisplay.textContent = item.expression + ' =';
+                        this.updateDisplay();
+                        this.toggleHistoryDrawer(false);
+                    });
+                    this.historyList.appendChild(row);
+                });
+            }
+
+            toggleHistoryDrawer(open) {
+                const drawer = document.getElementById('history-drawer');
+                const panel = document.getElementById('history-panel');
+                if (open) {
+                    drawer.classList.remove('opacity-0', 'pointer-events-none');
+                    panel.classList.remove('translate-y-full');
+                } else {
+                    drawer.classList.add('opacity-0', 'pointer-events-none');
+                    panel.classList.add('translate-y-full');
+                }
+            }
+
+            toggleInstallModal(open) {
+                const modal = document.getElementById('install-modal');
+                const card = document.getElementById('install-modal-card');
+                if (open) {
+                    modal.classList.remove('opacity-0', 'pointer-events-none');
+                    card.classList.remove('scale-95');
+                    card.classList.add('scale-100');
+                } else {
+                    modal.classList.add('opacity-0', 'pointer-events-none');
+                    card.classList.remove('scale-100');
+                    card.classList.add('scale-95');
+                }
+            }
+
+            copyResult() {
+                if (this.currentInput === 'Error') return;
+                const helper = document.getElementById('clipboard-helper');
+                helper.value = this.currentInput;
+                helper.select();
+                try {
+                    document.execCommand('copy');
+                    const toast = document.getElementById('copy-toast');
+                    toast.classList.remove('opacity-0');
+                    setTimeout(() => toast.classList.add('opacity-0'), 1400);
+                } catch (err) {
+                    // Fallback silently
+                }
+            }
+
+            initEventListeners() {
+                // Digits
+                document.querySelectorAll('[data-digit]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.inputDigit(btn.getAttribute('data-digit'));
+                    });
+                });
+
+                // Operators
+                this.operatorBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.handleOperator(btn.getAttribute('data-operator'));
+                    });
+                });
+
+                // Actions
+                document.querySelector('[data-action="clear"]').addEventListener('click', () => this.clear());
+                document.querySelector('[data-action="negate"]').addEventListener('click', () => this.toggleSign());
+                document.querySelector('[data-action="percent"]').addEventListener('click', () => this.percentage());
+                document.querySelector('[data-action="decimal"]').addEventListener('click', () => this.inputDecimal());
+                document.querySelector('[data-action="backspace"]').addEventListener('click', () => this.backspace());
+                document.querySelector('[data-action="equals"]').addEventListener('click', () => this.evaluate());
+
+                // Tap main display to copy
+                document.getElementById('display-wrapper').addEventListener('click', () => this.copyResult());
+
+                // Theme Toggle
+                document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+                    const isCurrentlyDark = document.documentElement.classList.contains('dark');
+                    this.applyTheme(!isCurrentlyDark);
+                });
+
+                // History Drawer Controls
+                document.getElementById('history-toggle-btn').addEventListener('click', () => this.toggleHistoryDrawer(true));
+                document.getElementById('close-history-btn').addEventListener('click', () => this.toggleHistoryDrawer(false));
+                document.getElementById('history-drawer').addEventListener('click', (e) => {
+                    if (e.target.id === 'history-drawer') this.toggleHistoryDrawer(false);
+                });
+                this.clearHistoryBtn.addEventListener('click', () => {
+                    this.history = [];
+                    this.saveHistory();
+                    this.renderHistory();
+                });
+
+                // Install Modal Controls
+                document.getElementById('install-help-btn').addEventListener('click', () => this.toggleInstallModal(true));
+                document.getElementById('close-install-btn').addEventListener('click', () => this.toggleInstallModal(false));
+                document.getElementById('got-it-btn').addEventListener('click', () => this.toggleInstallModal(false));
+                document.getElementById('install-modal').addEventListener('click', (e) => {
+                    if (e.target.id === 'install-modal') this.toggleInstallModal(false);
+                });
+
+                // Full Keyboard Support (for desktop/iPad external keyboards)
+                window.addEventListener('keydown', (e) => {
+                    if (e.key >= '0' && e.key <= '9') {
+                        this.inputDigit(e.key);
+                    } else if (e.key === '.') {
+                        this.inputDecimal();
+                    } else if (e.key === '+') {
+                        this.handleOperator('+');
+                    } else if (e.key === '-') {
+                        this.handleOperator('-');
+                    } else if (e.key === '*') {
+                        this.handleOperator('×');
+                    } else if (e.key === '/') {
+                        e.preventDefault();
+                        this.handleOperator('÷');
+                    } else if (e.key === '%') {
+                        this.percentage();
+                    } else if (e.key === 'Enter' || e.key === '=') {
+                        e.preventDefault();
+                        this.evaluate();
+                    } else if (e.key === 'Backspace') {
+                        this.backspace();
+                    } else if (e.key === 'Escape') {
+                        this.clear();
+                    }
+                });
+            }
+        }
+
+        // Initialize app when DOM is ready
+        window.addEventListener('DOMContentLoaded', () => {
+            new IOSCalculator();
+        });
+    </script>
+</body>
+</html>
